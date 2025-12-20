@@ -26,6 +26,8 @@ enum RGBState {
 RGBState currentRGBState = RGB_GREEN;
 int lastButtonState = LOW;
 int buttonState = LOW;
+unsigned long lastDebounceTime = 0;
+const unsigned long debounceDelay = 50; // 50ms debounce delay
 
 // State machine for LCD display
 enum DisplayState {
@@ -52,8 +54,8 @@ void setup() {
   pinMode(greenLED, OUTPUT);
   pinMode(blueLED, OUTPUT);
   
-  // Initialize button pin
-  pinMode(buttonPin, INPUT);
+  // Initialize button pin with internal pull-up resistor
+  pinMode(buttonPin, INPUT_PULLUP);
   
   // Initialize lcd screen
   lcd.init();
@@ -158,26 +160,39 @@ void updateRGBLED() {
 }
 
 void checkButtonPress() {
-  buttonState = digitalRead(buttonPin);
+  int reading = digitalRead(buttonPin);
   
-  // Detect button press (transition from LOW to HIGH)
-  if (buttonState == HIGH && lastButtonState == LOW) {
-    // Cycle to next RGB state
-    switch (currentRGBState) {
-      case RGB_GREEN:
-        currentRGBState = RGB_BLUE;
-        break;
-      case RGB_BLUE:
-        currentRGBState = RGB_RED;
-        break;
-      case RGB_RED:
-        currentRGBState = RGB_GREEN;
-        break;
-    }
-    updateRGBLED();
+  // Check if button state changed (reset debounce timer)
+  if (reading != lastButtonState) {
+    lastDebounceTime = millis();
   }
   
-  lastButtonState = buttonState;
+  // Only update button state if stable for debounce delay
+  if ((millis() - lastDebounceTime) > debounceDelay) {
+    // If the button state has changed after debounce period
+    if (reading != buttonState) {
+      buttonState = reading;
+      
+      // Detect button press (transition from HIGH to LOW for INPUT_PULLUP)
+      if (buttonState == LOW) {
+        // Cycle to next RGB state
+        switch (currentRGBState) {
+          case RGB_GREEN:
+            currentRGBState = RGB_BLUE;
+            break;
+          case RGB_BLUE:
+            currentRGBState = RGB_RED;
+            break;
+          case RGB_RED:
+            currentRGBState = RGB_GREEN;
+            break;
+        }
+        updateRGBLED();
+      }
+    }
+  }
+  
+  lastButtonState = reading;
 }
 
 void loop() {
