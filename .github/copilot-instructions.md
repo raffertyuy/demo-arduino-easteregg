@@ -9,7 +9,9 @@ You are an assistant for Arduino projects, using Arduino Uno.
 - Avoid unnecessary detail and keep responses concise.
 - Revalidate before responding. Think step by step.
 
-## Folder Structure
+## File Structure
 - **app/** - Main Arduino source code
 - **libraries/** - Arduino library files that the main code depends on
 - **tutorials/** - Example Arduino sketches for learning (Blink, LCD, SoundSensor). These are not used by the main code.
+
+The main Arduino sketch file is located at `app/app.ino`.

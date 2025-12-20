@@ -5,8 +5,27 @@
 #include <LiquidCrystal_I2C.h>
 
 // Sound sensor and LED pins
-int sensor = 2; // Connected to digital output of KY-038 sound sensor module
-int led = 13; // Connected to positive of led
+int sensor = 6; // Connected to digital output of KY-038 sound sensor module
+int led = 8; // Connected to positive of led
+
+// RGB LED pins
+const int redLED = 11;
+const int greenLED = 12;
+const int blueLED = 13;
+
+// Button/KeySwitch pin
+const int buttonPin = 2;
+
+// RGB LED state tracking
+enum RGBState {
+  RGB_GREEN,
+  RGB_BLUE,
+  RGB_RED
+};
+
+RGBState currentRGBState = RGB_GREEN;
+int lastButtonState = LOW;
+int buttonState = LOW;
 
 // State machine for LCD display
 enum DisplayState {
@@ -28,6 +47,14 @@ void setup() {
   pinMode(sensor, INPUT); // Setting the pin to input for reading data
   pinMode(led, OUTPUT); // Setting the pin to output for turning the led on/off
   
+  // Initialize RGB LED pins
+  pinMode(redLED, OUTPUT);
+  pinMode(greenLED, OUTPUT);
+  pinMode(blueLED, OUTPUT);
+  
+  // Initialize button pin
+  pinMode(buttonPin, INPUT);
+  
   // Initialize lcd screen
   lcd.init();
   // Turn on the backlight
@@ -35,6 +62,9 @@ void setup() {
   
   // Display default message on startup
   updateLCD();
+  
+  // Start with green LED on
+  updateRGBLED();
 }
 
 void updateLCD() {
@@ -44,7 +74,7 @@ void updateLCD() {
       lcd.setCursor(0, 0);
       lcd.print("Hello Tobi from");
       lcd.setCursor(0, 1);
-      lcd.print("Super Cool A-PE");
+      lcd.print("Super Cool A-PE.");
       break;
       
     case STATE_NOISY:
@@ -107,7 +137,51 @@ void updateStateMachine() {
   }
 }
 
+void updateRGBLED() {
+  // Turn off all LEDs first
+  digitalWrite(redLED, LOW);
+  digitalWrite(greenLED, LOW);
+  digitalWrite(blueLED, LOW);
+  
+  // Turn on the current LED
+  switch (currentRGBState) {
+    case RGB_GREEN:
+      digitalWrite(greenLED, HIGH);
+      break;
+    case RGB_BLUE:
+      digitalWrite(blueLED, HIGH);
+      break;
+    case RGB_RED:
+      digitalWrite(redLED, HIGH);
+      break;
+  }
+}
+
+void checkButtonPress() {
+  buttonState = digitalRead(buttonPin);
+  
+  // Detect button press (transition from LOW to HIGH)
+  if (buttonState == HIGH && lastButtonState == LOW) {
+    // Cycle to next RGB state
+    switch (currentRGBState) {
+      case RGB_GREEN:
+        currentRGBState = RGB_BLUE;
+        break;
+      case RGB_BLUE:
+        currentRGBState = RGB_RED;
+        break;
+      case RGB_RED:
+        currentRGBState = RGB_GREEN;
+        break;
+    }
+    updateRGBLED();
+  }
+  
+  lastButtonState = buttonState;
+}
+
 void loop() {
   checkSoundSensor();
   updateStateMachine();
+  checkButtonPress();
 }
