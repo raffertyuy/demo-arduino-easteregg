@@ -29,6 +29,13 @@ int buttonState = LOW;
 unsigned long lastDebounceTime = 0;
 const unsigned long debounceDelay = 50; // 50ms debounce delay
 
+// Easter egg tracking
+int buttonPressCount = 0;
+unsigned long lastPressTime = 0;
+const unsigned long EASTER_EGG_TIMEOUT = 3000; // 3 seconds
+bool easterEggActive = false;
+bool soundSensorEnabled = true; // Track if sound sensor is enabled
+
 // State machine for LCD display
 enum DisplayState {
   STATE_DEFAULT,      // "Hello Tobi from" / "Super Cool A-PE"
@@ -97,7 +104,78 @@ void updateLCD() {
   }
 }
 
+void displayEasterEgg(int count) {
+  lcd.clear();
+  
+  if (count == 7) {
+    lcd.setCursor(0, 0);
+    lcd.print("Hey Toby,");
+    lcd.setCursor(0, 1);
+    lcd.print("What's up?");
+  }
+  else if (count == 10) {
+    lcd.setCursor(0, 0);
+    lcd.print("Hello Tobi,");
+    lcd.setCursor(0, 1);
+    lcd.print("Can I help you?");
+  }
+  else if (count == 15) {
+    lcd.setCursor(0, 0);
+    lcd.print("Why do you keep");
+    lcd.setCursor(0, 1);
+    lcd.print("pressing me?");
+  }
+  else if (count == 20) {
+    lcd.setCursor(0, 0);
+    lcd.print("STOP PRESSING!");
+    lcd.setCursor(0, 1);
+    lcd.print("I'm gonna cry!");
+  }
+  else if (count == 25) {
+    lcd.setCursor(0, 0);
+    lcd.print("Could you please");
+    lcd.setCursor(0, 1);
+    lcd.print("STOP?!?!");
+  }
+  else if (count == 30) {
+    lcd.setCursor(0, 0);
+    lcd.print("TOBI!!!");
+    lcd.setCursor(0, 1);
+    lcd.print("STOP PRESSING!");
+  }
+  else if (count == 35) {
+    lcd.setCursor(0, 0);
+    lcd.print("If you press me");
+    lcd.setCursor(0, 1);
+    lcd.print("one more time...");
+  }
+  else if (count == 40) {
+    lcd.setCursor(0, 0);
+    lcd.print("That's it! I'm");
+    lcd.setCursor(0, 1);
+    lcd.print("telling your mom");
+  }
+  else if (count == 45) {
+    lcd.setCursor(0, 0);
+    lcd.print("WAAAAAAAAAAAA!!!");
+    lcd.setCursor(0, 1);
+    lcd.print("    MOMMY!!!    ");
+  }
+  else if (count >= 50) {
+    lcd.setCursor(0, 0);
+    lcd.print("I give up...");
+    lcd.setCursor(0, 1);
+    lcd.print(count);
+    lcd.print("x pressed.");
+  }
+}
+
 void checkSoundSensor() {
+  // Only check sound sensor if it's enabled
+  if (!soundSensorEnabled) {
+    return;
+  }
+  
   int data = digitalRead(sensor); // Reading data from sensor and storing in variable
 
   // Check for sound detection only when in STATE_DEFAULT state
@@ -175,7 +253,41 @@ void checkButtonPress() {
       
       // Detect button press (transition from HIGH to LOW for INPUT_PULLUP)
       if (buttonState == LOW) {
-        // Cycle to next RGB state
+        unsigned long currentTime = millis();
+        
+        // Check if last press was within 3 seconds
+        if (currentTime - lastPressTime <= EASTER_EGG_TIMEOUT) {
+          buttonPressCount++;
+        } else {
+          // Reset counter if timeout exceeded
+          buttonPressCount = 1;
+          easterEggActive = false;
+        }
+        
+        // Disable sound sensor when consecutive presses detected
+        if (buttonPressCount >= 2 && soundSensorEnabled) {
+          soundSensorEnabled = false;
+          // Turn off sensor LED and reset to default state
+          digitalWrite(led, LOW);
+          if (currentState != STATE_DEFAULT) {
+            currentState = STATE_DEFAULT;
+            updateLCD();
+          }
+        }
+        
+        lastPressTime = currentTime;
+        
+        // Check for easter egg triggers
+        if (buttonPressCount == 7 || buttonPressCount == 10 || 
+            buttonPressCount == 15 || buttonPressCount == 20 || 
+            buttonPressCount == 25 || buttonPressCount == 30 || 
+            buttonPressCount == 35 || buttonPressCount == 40 || 
+            buttonPressCount == 45 || buttonPressCount>= 50) {
+          easterEggActive = true;
+          displayEasterEgg(buttonPressCount);
+        }
+        
+        // Always cycle RGB LED on button press
         switch (currentRGBState) {
           case RGB_GREEN:
             currentRGBState = RGB_BLUE;
@@ -195,8 +307,27 @@ void checkButtonPress() {
   lastButtonState = reading;
 }
 
+void checkEasterEggTimeout() {
+  // Reset counter if no press for more than 3 seconds
+  if (buttonPressCount > 0 && (millis() - lastPressTime) > EASTER_EGG_TIMEOUT) {
+    buttonPressCount = 0;
+    
+    // Re-enable sound sensor
+    if (!soundSensorEnabled) {
+      soundSensorEnabled = true;
+    }
+    
+    if (easterEggActive) {
+      easterEggActive = false;
+      // Restore normal display
+      updateLCD();
+    }
+  }
+}
+
 void loop() {
   checkSoundSensor();
   updateStateMachine();
   checkButtonPress();
+  checkEasterEggTimeout();
 }
